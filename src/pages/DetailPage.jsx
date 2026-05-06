@@ -1,18 +1,37 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useSelector, useDispatch } from 'react-redux'
 import axios from 'axios'
+import Container from '@mui/material/Container'
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import Paper from '@mui/material/Paper'
+import Typography from '@mui/material/Typography'
+import CircularProgress from '@mui/material/CircularProgress'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd'
+import BookmarkRemoveIcon from '@mui/icons-material/BookmarkRemove'
 import ErrorMessage from '../components/ErrorMessage'
+import NutritionRow from '../components/NutritionRow'
+import { addItem, removeItem } from '../store/savedSlice'
 
-function DetailPage({ saved, dispatch }) {
+function DetailPage() {
+  const dispatch = useDispatch()
+  const savedItems = useSelector((state) => state.saved.items)
   const { barcode } = useParams()
   const navigate = useNavigate()
-  const [product, setProduct] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const location = useLocation()
+  const product = location.state?.product
 
-  const isSaved = saved.some((item) => item.code === barcode)
+  const [loading, setLoading] = useState(!product)
+  const [error, setError] = useState(null)
+  const [detail, setDetail] = useState(product || null)
+
+  const isSaved = savedItems.some((item) => item.code === barcode)
 
   useEffect(() => {
+    if (product) return
+
     let cancelled = false
 
     const fetchProduct = async () => {
@@ -27,12 +46,10 @@ function DetailPage({ saved, dispatch }) {
         if (cancelled) return
 
         const fetchedProduct = response.data?.product
-
-        if (!fetchedProduct) {
-          setError('Product not found.')
-          setProduct(null)
+        if (fetchedProduct) {
+          setDetail(fetchedProduct)
         } else {
-          setProduct(fetchedProduct)
+          setError('Product not found.')
         }
       } catch (err) {
         if (cancelled) return
@@ -44,7 +61,6 @@ function DetailPage({ saved, dispatch }) {
         } else {
           setError('Could not load product details. Please try again.')
         }
-        setProduct(null)
       } finally {
         if (!cancelled) {
           setLoading(false)
@@ -57,114 +73,99 @@ function DetailPage({ saved, dispatch }) {
     return () => {
       cancelled = true
     }
-  }, [barcode])
+  }, [barcode, product])
 
   const handleSaveToggle = () => {
-    if (!product) return
+    if (!detail) return
 
     if (isSaved) {
-      dispatch({ type: 'REMOVE', code: barcode })
+      dispatch(removeItem(barcode))
     } else {
-      dispatch({ type: 'ADD', product })
+      dispatch(addItem(detail))
     }
   }
 
-  const nutriments = product?.nutriments || {}
-
   if (loading) {
     return (
-      <div className="page">
-        <p className="status-message">Loading product details...</p>
-      </div>
+      <Container sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
+        <CircularProgress color="primary" />
+      </Container>
     )
   }
 
   if (error) {
     return (
-      <div className="page">
+      <Container sx={{ py: 4 }}>
         <ErrorMessage message={error} />
-        <button className="button" onClick={() => navigate(-1)}>
-          ← Back
-        </button>
-      </div>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
+          Back
+        </Button>
+      </Container>
     )
   }
 
-  if (!product) {
+  if (!detail) {
     return (
-      <div className="page">
-        <p className="status-message">Product not found.</p>
-        <button className="button" onClick={() => navigate(-1)}>
-          ← Back
-        </button>
-      </div>
+      <Container sx={{ py: 4 }}>
+        <Typography>Product not found.</Typography>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)} sx={{ mt: 2 }}>
+          Back
+        </Button>
+      </Container>
     )
   }
+
+  const { product_name, brands, image_small_url, nutriments } = detail
 
   return (
-    <div className="page detail-page">
-      <div className="detail-top">
-        <button className="button button-secondary" onClick={() => navigate(-1)}>
-          ← Back
-        </button>
-        <button className="button button-primary" onClick={handleSaveToggle}>
-          {isSaved ? '★ Remove from Saved' : '☆ Save to My List'}
-        </button>
-      </div>
+    <Container maxWidth="md" sx={{ py: 4 }}>
+      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)} sx={{ mb: 3 }}>
+        Back
+      </Button>
 
-      <div className="detail-header">
-        {product.image_small_url ? (
-          <img src={product.image_small_url} alt={product.product_name || 'Product image'} />
-        ) : (
-          <div className="food-card__image-fallback">No image available</div>
-        )}
+      <Paper sx={{ p: 3 }}>
+        <Box sx={{ display: 'flex', gap: 3, mb: 3, flexWrap: 'wrap' }}>
+          {image_small_url && (
+            <Box
+              component="img"
+              src={image_small_url}
+              alt={product_name}
+              sx={{ width: 160, height: 160, objectFit: 'contain' }}
+            />
+          )}
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="h5" gutterBottom fontWeight={600}>
+              {product_name || 'Unknown Product'}
+            </Typography>
+            <Typography color="text.secondary" gutterBottom>
+              {brands || 'Unknown Brand'}
+            </Typography>
+            <Button
+              variant={isSaved ? 'outlined' : 'contained'}
+              color={isSaved ? 'error' : 'primary'}
+              startIcon={isSaved ? <BookmarkRemoveIcon /> : <BookmarkAddIcon />}
+              onClick={handleSaveToggle}
+              sx={{ mt: 2 }}
+            >
+              {isSaved ? 'Remove from Saved' : 'Save to My List'}
+            </Button>
+          </Box>
+        </Box>
 
-        <div className="detail-meta">
-          <h2>{product.product_name || 'Unknown Product'}</h2>
-          <p className="food-card__brand">{product.brands || 'Unknown brand'}</p>
-          <p>{product.generic_name || product.categories || 'No additional description available.'}</p>
-          <p className="detail-code">Barcode: {product.code}</p>
-        </div>
-      </div>
+        <Typography variant="h6" gutterBottom fontWeight={600} sx={{ mt: 3, mb: 2 }}>
+          Nutrition per 100g
+        </Typography>
 
-      <section className="nutrition-table">
-        <h3>Nutrition per 100g</h3>
-        <div className="nutrition-grid">
-          <div>
-            <span>Calories</span>
-            <strong>{nutriments?.['energy-kcal_100g'] ?? 'N/A'} kcal</strong>
-          </div>
-          <div>
-            <span>Protein</span>
-            <strong>{nutriments?.proteins_100g ?? 'N/A'} g</strong>
-          </div>
-          <div>
-            <span>Carbs</span>
-            <strong>{nutriments?.carbohydrates_100g ?? 'N/A'} g</strong>
-          </div>
-          <div>
-            <span>Fat</span>
-            <strong>{nutriments?.fat_100g ?? 'N/A'} g</strong>
-          </div>
-          <div>
-            <span>Sugars</span>
-            <strong>{nutriments?.sugars_100g ?? 'N/A'} g</strong>
-          </div>
-          <div>
-            <span>Fiber</span>
-            <strong>{nutriments?.fiber_100g ?? 'N/A'} g</strong>
-          </div>
-          <div>
-            <span>Salt</span>
-            <strong>{nutriments?.salt_100g ?? 'N/A'} g</strong>
-          </div>
-          <div>
-            <span>Energy</span>
-            <strong>{nutriments?.energy_100g ?? 'N/A'} kJ</strong>
-          </div>
-        </div>
-      </section>
-    </div>
+        <NutritionRow label="Calories" value={nutriments?.['energy-kcal_100g']} unit=" kcal" />
+        <NutritionRow label="Protein" value={nutriments?.proteins_100g} unit="g" />
+        <NutritionRow label="Carbohydrates" value={nutriments?.carbohydrates_100g} unit="g" />
+        <NutritionRow label="Sugars" value={nutriments?.sugars_100g} unit="g" />
+        <NutritionRow label="Fat" value={nutriments?.fat_100g} unit="g" />
+        <NutritionRow label="Saturated Fat" value={nutriments?.['saturated-fat_100g']} unit="g" />
+        <NutritionRow label="Fibre" value={nutriments?.fiber_100g} unit="g" />
+        <NutritionRow label="Salt" value={nutriments?.salt_100g} unit="g" />
+      </Paper>
+    </Container>
   )
 }
 

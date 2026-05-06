@@ -1,3 +1,7 @@
+import Container from '@mui/material/Container'
+import Typography from '@mui/material/Typography'
+import CircularProgress from '@mui/material/CircularProgress'
+import Box from '@mui/material/Box'
 import SearchBar from '../components/SearchBar'
 import FoodList from '../components/FoodList'
 import ErrorMessage from '../components/ErrorMessage'
@@ -7,26 +11,32 @@ function HomePage() {
   const { results, loading, error, hasSearched, searchFood } = useFoodSearch()
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <h2>Search Nutrition Info</h2>
-        <p>Type a food name and click a card to see full nutrition details.</p>
-      </header>
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Typography variant="h4" gutterBottom fontWeight={800}>
+        Search Nutrition Info
+      </Typography>
+      <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+        Type any food name to see its nutrition facts.
+      </Typography>
 
       <SearchBar onSearch={searchFood} />
 
       {error && <ErrorMessage message={error} />}
 
-      {loading && <p className="status-message">Loading...</p>}
+      {loading && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
+          <CircularProgress color="primary" />
+        </Box>
+      )}
 
       {!loading && !hasSearched && (
-        <p className="status-message">
-          Search for a food above to see its nutrition info.
-        </p>
+        <Typography color="text.secondary" sx={{ mt: 4, textAlign: 'center' }}>
+          Search for a food above to see nutrition info.
+        </Typography>
       )}
 
       {!loading && hasSearched && <FoodList products={results} />}
-    </div>
+    </Container>
   )
 }
 
